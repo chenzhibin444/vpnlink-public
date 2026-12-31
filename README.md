@@ -147,3 +147,28 @@ sudo systemctl start vpnlink
 添加作者微信可咨询获取企业授权注册码、反馈产品问题与技术交流，同时支持通过微信支付或支付宝自愿捐助支持产品持续研发迭代。
 
 ![联系作者与产品捐助支持](docs/images/11-client-contact-support.png)
+
+---
+
+## 四、技术支持、获取授权注册码与产品捐助通道（扫码直达）
+
+添加作者微信（**落花有意，流水无情**）可获取企业授权注册码、反馈产品问题与技术交流；若本软件对您的企业办公接入、异地虚拟组网或远程桌面运维有所帮助，欢迎通过微信支付或支付宝自愿捐助，支持团队持续研发迭代：
+
+<table>
+  <tr>
+    <th align="center" width="33%">联系作者 · 微信技术交流<br/><sub>（获取注册码 / 问题反馈）</sub></th>
+    <th align="center" width="33%">捐助渠道一 · 微信支付<br/><sub>（收款方核验：落花有意，流水无情 **彬）</sub></th>
+    <th align="center" width="33%">捐助渠道二 · 支付宝<br/><sub>（收款方核验：繁华落尽谁苍老谁... **云）</sub></th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/images/wechat_contact_qr.jpg" alt="作者微信二维码" width="260" />
+    </td>
+    <td align="center">
+      <img src="docs/images/wechat_donate_qr.jpg" alt="微信支付捐助二维码" width="260" />
+    </td>
+    <td align="center">
+      <img src="docs/images/alipay_donate_qr.jpg" alt="支付宝捐助二维码" width="260" />
+    </td>
+  </tr>
+</table>
