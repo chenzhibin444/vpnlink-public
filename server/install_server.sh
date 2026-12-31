@@ -154,38 +154,7 @@ if [[ ! -f "${INSTALL_DIR}/conf/vpn_cert.pem" || ! -f "${INSTALL_DIR}/conf/vpn_c
   chmod 600 "${INSTALL_DIR}/conf/vpn_cert.key"
 fi
 
-# 4.5 自动补齐标准 profile.xml 客户端下发模板（防止单二进制部署缺失 profile.xml 导致启动退出）
-if [[ ! -f "${INSTALL_DIR}/conf/profile.xml" ]]; then
-  cat <<EOF > "${INSTALL_DIR}/conf/profile.xml"
-<?xml version="1.0" encoding="UTF-8"?>
-<AnyConnectProfile xmlns="http://schemas.xmlsoap.org/encoding/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                   xsi:schemaLocation="http://schemas.xmlsoap.org/encoding/ AnyConnectProfile.xsd">
-    <ClientInitialization>
-        <UseStartBeforeLogon>false</UseStartBeforeLogon>
-        <AutoConnectOnStart>true</AutoConnectOnStart>
-        <StrictCertificateTrust>false</StrictCertificateTrust>
-        <RestrictPreferenceCaching>false</RestrictPreferenceCaching>
-        <RestrictTunnelProtocols>IPSec</RestrictTunnelProtocols>
-        <BypassDownloader>true</BypassDownloader>
-        <AutoUpdate>false</AutoUpdate>
-        <LocalLanAccess>true</LocalLanAccess>
-        <WindowsVPNEstablishment>AllowRemoteUsers</WindowsVPNEstablishment>
-        <LinuxVPNEstablishment>AllowRemoteUsers</LinuxVPNEstablishment>
-        <CertEnrollmentPin>pinAllowed</CertEnrollmentPin>
-        <CertificateStore>User</CertificateStore>
-        <AutomaticCertSelection>true</AutomaticCertSelection>
-    </ClientInitialization>
-    <ServerList>
-        <HostEntry>
-            <HostName>VPNLink</HostName>
-            <HostAddress>https://${PUBLIC_IP}:${TUNNEL_PORT}</HostAddress>
-        </HostEntry>
-    </ServerList>
-</AnyConnectProfile>
-EOF
-fi
-
-# 5. 初始化高安全度 server.toml（若尚不存在则自动生成强随机密钥）
+# 5. 初始化高安全度精简 server.toml（若尚不存在则自动生成强随机密钥）
 if [[ ! -f "${INSTALL_DIR}/conf/server.toml" ]]; then
   if [[ -z "${ADMIN_INIT_PASS}" ]]; then
     RAW_RAND="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' || true)"
@@ -198,29 +167,35 @@ if [[ ! -f "${INSTALL_DIR}/conf/server.toml" ]]; then
   JWT_SEC="$("${INSTALL_DIR}/vpnlink" tool -s | awk '{print $2}')"
 
   cat <<EOF > "${INSTALL_DIR}/conf/server.toml"
+# 数据与证书路径
 db_type = "sqlite3"
 db_source = "./conf/vpnlink.db"
 cert_file = "./conf/vpn_cert.pem"
 cert_key = "./conf/vpn_cert.key"
 files_path = "./conf/files"
-profile = "./conf/profile.xml"
-profile_name = "profile"
-log_path = "./log"
 log_level = "info"
 pprof = false
 
+# 系统标识与安全密钥
 issuer = "VPNLink 企业安全接入网关"
-enable_banner = true
 admin_user = "admin"
 admin_pass = "${PASS_HASH}"
 jwt_secret = "${JWT_SEC}"
 
+# 核心身份安全开关
+auth_alone_otp = true
+encryption_password = true
+
+# 服务监听端口与 DTLS 加速通道
 server_addr = ":${TUNNEL_PORT}"
 server_dtls = true
 server_dtls_addr = ":${TUNNEL_PORT}"
 advertise_dtls_addr = ":${TUNNEL_PORT}"
 admin_addr = ":${ADMIN_PORT}"
 
+# 并发上限与虚拟网络初始配置
+max_client = 200
+max_user_client = 3
 link_mode = "tun"
 ipv4_master = "${DEFAULT_NIC}"
 ipv4_cidr = "${IPV4_CIDR}"
@@ -229,20 +204,6 @@ ipv4_start = "${IPV4_START}"
 ipv4_end = "${IPV4_END}"
 iptables_nat = true
 mtu = 1420
-max_client = 200
-max_user_client = 3
-default_group = "default"
-cstp_keepalive = 5
-cstp_dpd = 20
-mobile_keepalive = 10
-mobile_dpd = 60
-session_timeout = 3600
-auth_alone_otp = true
-encryption_password = true
-anti_brute_force = true
-max_ban_score = 5
-ban_reset_time = 600
-lock_time = 300
 EOF
   chmod 600 "${INSTALL_DIR}/conf/server.toml"
   echo "[CONFIG] 已自动生成安全配置文件 ${INSTALL_DIR}/conf/server.toml (主出口网卡: ${DEFAULT_NIC})"
