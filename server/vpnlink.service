@@ -1,0 +1,21 @@
+[Unit]
+Description=VPNLink Enterprise SSL VPN Gateway Service
+Documentation=https://github.com/vpnlink/vpnlink
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/usr/local/vpnlink-deploy
+Restart=always
+RestartSec=2s
+LimitNOFILE=65535
+ExecStart=/usr/local/vpnlink-deploy/vpnlink --conf=/usr/local/vpnlink-deploy/conf/server.toml
+
+# systemd >= v236
+# StandardOutput=file:/usr/local/vpnlink-deploy/log/vpnlink-systemd.log
+# StandardError=file:/usr/local/vpnlink-deploy/log/vpnlink-systemd.log
+
+[Install]
+WantedBy=multi-user.target
