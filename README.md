@@ -17,7 +17,16 @@ vpnlink-public/
 │   ├── vpnlink.service                                      # Systemd 守护服务模板
 │   └── conf/
 │       └── server.toml                                      # 服务端标准配置模板
-└── client/                                                  # 【全平台桌面客户端（标准安装版 + 免安装绿色版）& 2FA 介质】
+└── client/                                                  # 【全平台客户端二进制 + 标准安装版/免安装绿色版 + 2FA 介质（共 38 个文件）】
+    ├── vpnlink-gui-windows-amd64.exe / arm64.exe            # ★ Windows (x64 / ARM64) 桌面 GUI 主程序二进制
+    ├── vpnlink-client-windows-amd64.exe / arm64.exe         # Windows (x64 / ARM64) 隧道核心守护进程二进制
+    ├── vpnlink-remote-windows-amd64.exe / arm64.exe         # Windows (x64 / ARM64) 远程桌面控制组件二进制
+    ├── vpnlink-gui-darwin-arm64 / amd64                     # ★ macOS 11 ~ 27 (Apple Silicon / Intel) 桌面 GUI 二进制
+    ├── vpnlink-client-darwin-arm64 / amd64                  # macOS 11 ~ 27 (Apple Silicon / Intel) 隧道核心二进制
+    ├── vpnlink-remote-darwin-arm64 / amd64                  # macOS 11 ~ 27 (Apple Silicon / Intel) 远程控制二进制
+    ├── vpnlink-gui-linux-amd64 / arm64                      # ★ Linux (x86_64 / ARM64) 桌面 GUI 二进制
+    ├── vpnlink-client-linux-amd64 / arm64                   # Linux (x86_64 / ARM64) 隧道核心二进制
+    ├── vpnlink-remote-linux-amd64 / arm64                   # Linux (x86_64 / ARM64) 远程控制二进制
     ├── vpnlink-setup-v2.0.0-windows-amd64.exe               # ★ Windows 10/11 (x64) 标准安装程序
     ├── vpnlink-client-v2.0.0-windows-amd64.zip              # ★ Windows 10/11 (x64) 免安装绿色便携版
     ├── vpnlink-setup-v2.0.0-windows-arm64.exe               # Windows (ARM64) 标准安装程序
@@ -37,7 +46,7 @@ vpnlink-public/
     ├── mfa-freeotp-authenticator-v2.3.6-ios-source.zip      # iOS 双因子验证器引导包
     ├── mfa-vpnlink-authenticator-ios.mobileconfig           # iOS 描述文件引导
     ├── mfa-vpnlink-authenticator-offline.html               # 离线双因子动态码生成应急工具页
-    └── SHA256SUMS.txt                                       # 客户端介质 SHA-256 校验值
+    └── SHA256SUMS.txt                                       # 客户端全量介质 SHA-256 校验值
 ```
 
 ---
