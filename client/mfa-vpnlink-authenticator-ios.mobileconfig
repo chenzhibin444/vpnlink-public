@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>IgnoreManifestScope</key>
+			<true/>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>VPNLink 口令</string>
+			<key>PayloadDescription</key>
+			<string>在 iOS 主屏幕安装 VPNLink 离线双因子动态口令验证器 (RFC 6238 TOTP)</string>
+			<key>PayloadDisplayName</key>
+			<string>VPNLink 双因子动态口令</string>
+			<key>PayloadIdentifier</key>
+			<string>com.vpnlink.mfa.webclip.token</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>7A8E3D20-6B9C-4F18-9E42-2F8B6D01C200</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>https://140.100.150.152:8443/mfa</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>为 iPhone / iPad 安装 VPNLink 企业离线双因子动态口令验证器（支持纯内网免 App Store 生成 6 位动态验证码，所有密钥仅保存在本机）。安装步骤：下载后打开「设置 -> 已下载描述文件」点击右上角安装即可。</string>
+	<key>PayloadDisplayName</key>
+	<string>VPNLink 双因子动态口令 (iOS 离线版)</string>
+	<key>PayloadIdentifier</key>
+	<string>com.vpnlink.mfa.profile.ios</string>
+	<key>PayloadOrganization</key>
+	<string>VPNLink Enterprise Security</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>4D2C9F11-8A35-4E70-B124-9C1A7E550200</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

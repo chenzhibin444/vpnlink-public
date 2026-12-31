@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VPNLink口令" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>VPNLink | 企业离线双因子动态口令验证器 (TOTP)</title>
+  <style>
+    :root {
+      --bg: #070c18;
+      --card: #111a2e;
+      --card-2: #17233d;
+      --border: rgba(148, 163, 184, 0.18);
+      --primary: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --sub: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top, 16px) 16px calc(env(safe-area-inset-bottom, 16px) + 24px);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 50% 0%, #172554 0%, var(--bg) 58%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; padding-top: 12px; }
+    .top-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .brand-box { display: flex; align-items: center; gap: 10px; }
+    .shield {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; color: #fff; font-size: 18px;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+    }
+    .brand-txt h1 { margin: 0; font-size: 17px; font-weight: 800; }
+    .brand-txt p { margin: 2px 0 0; font-size: 11.5px; color: var(--sub); }
+    .back-link {
+      font-size: 12px; color: #93c5fd; text-decoration: none;
+      padding: 6px 11px; border-radius: 999px;
+      background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(96, 165, 250, 0.35);
+      white-space: nowrap;
+    }
+    .security-banner {
+      background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 12px; padding: 11px 13px; font-size: 12px; color: #a7f3d0; line-height: 1.55;
+      margin-bottom: 14px;
+    }
+    .ios-bar {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .ios-bar-txt { font-size: 12px; color: var(--sub); line-height: 1.5; flex: 1; min-width: 190px; }
+    .ios-bar-txt b { color: var(--text); }
+    .btn {
+      border: none; border-radius: 9px; padding: 9px 14px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-emerald { background: #059669; color: #fff; }
+    .btn-ghost { background: var(--card-2); color: #cbd5e1; border: 1px solid var(--border); }
+    .token-list { display: flex; flex-direction: column; gap: 11px; margin-bottom: 16px; }
+    .token-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 16px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      position: relative;
+    }
+    .tk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .tk-acct { font-size: 13.5px; font-weight: 700; color: #e2e8f0; word-break: break-all; }
+    .tk-issuer { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .tk-code-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .tk-digits {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 31px; font-weight: 800; letter-spacing: 3px; color: #34d399;
+      cursor: pointer;
+    }
+    .tk-digits.expiring { color: #fbbf24; }
+    .tk-right { display: flex; align-items: center; gap: 8px; }
+    .tk-timer {
+      font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700;
+      padding: 4px 9px; border-radius: 999px; background: var(--card-2); color: var(--sub);
+    }
+    .tk-del {
+      background: transparent; border: 1px solid rgba(239,68,68,0.35); color: #fca5a5;
+      border-radius: 7px; padding: 4px 8px; font-size: 11.5px; cursor: pointer;
+    }
+    .empty-box {
+      background: var(--card); border: 1px dashed rgba(148,163,184,0.3);
+      border-radius: 14px; padding: 26px 18px; text-align: center; color: var(--sub); font-size: 13px; line-height: 1.65;
+    }
+    .add-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    .add-panel h3 { margin: 0 0 10px; font-size: 15px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 4px; font-weight: 600; }
+    .field input {
+      width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #070d1a; color: var(--text); font-size: 13.5px; outline: none;
+    }
+    .field input:focus { border-color: var(--primary); }
+    .toast {
+      position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+      background: #0f172a; border: 1px solid var(--primary); color: #fff;
+      padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45); display: none; z-index: 99; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-head">
+      <div class="brand-box">
+        <div class="shield">✓</div>
+        <div class="brand-txt">
+          <h1>VPNLink 双因子动态口令</h1>
+          <p>RFC 6238 标准 · 纯本地离线计算 (140.100.150.152:8443)</p>
+        </div>
+      </div>
+      <a class="back-link" href="/">← 下载中心</a>
+    </div>
+
+    <div class="security-banner">
+      🛡 <b>零信任纯本地安全承诺：</b>所有双因子密钥仅保存在您当前手机本地存储中，采用浏览器内置 WebCrypto 硬件加密引擎离线生成 6 位动态验证码，<b>绝不向任何服务器上传密钥</b>，断网/纯内网环境永久可用。
+    </div>
+
+    <div class="ios-bar">
+      <div class="ios-bar-txt">
+        <b>iPhone / iPad 添加至桌面图标：</b>点击右侧安装 iOS 桌面描述文件（或在 Safari 点击底部「分享 → 添加到主屏幕」），即可像原生 App 一样随时打开查看动态码。
+      </div>
+      <a class="btn btn-primary" href="/mfa/ios.mobileconfig">安装 iOS 桌面图标</a>
+    </div>
+
+    <div id="tokenList" class="token-list"></div>
+
+    <div class="add-panel">
+      <h3>+ 添加双因子动态口令账号</h3>
+      <div class="field">
+        <label>方式一：粘贴 otpauth:// 链接（或扫码识别出的完整文本）</label>
+        <input type="text" id="inputOtpUri" placeholder="例如 otpauth://totp/VPNLink:zhangsan?secret=JBSWY3DPEHPK3PXP..." autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>方式二：手工填写账号备注名称 + Base32 密钥</label>
+        <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px">
+          <input type="text" id="inputAcctName" placeholder="账号名 (如 zhangsan)" autocomplete="off" />
+          <input type="text" id="inputSecretKey" placeholder="Base32 密钥 (如 JBSWY3DP...)" autocomplete="off" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn btn-emerald" id="btnAddToken" style="flex:1">保存并生成 6 位动态验证码</button>
+        <label class="btn btn-ghost" id="lblScanQrImg" style="cursor:pointer;display:none">
+          📷 拍照/选图识码
+          <input type="file" id="inputQrFile" accept="image/*" style="display:none" />
+        </label>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+  (function() {
+    const STORAGE_KEY = 'vpnlink_offline_totp_vault_v1';
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $('toastBox');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    }
+
+    function loadVault() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) { return []; }
+    }
+
+    function saveVault(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function base32ToBytes(b32) {
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+      const clean = String(b32 || '').toUpperCase().replace(/[\s\-=]+/g, '');
+      if (!clean) throw new Error('密钥不能为空');
+      let bits = 0, value = 0;
+      const out = [];
+      for (let i = 0; i < clean.length; i++) {
+        const idx = alphabet.indexOf(clean[i]);
+        if (idx === -1) throw new Error('密钥包含非 Base32 字符: ' + clean[i]);
+        value = (value << 5) | idx;
+        bits += 5;
+        if (bits >= 8) {
+          out.push((value >>> (bits - 8)) & 0xff);
+          bits -= 8;
+        }
+      }
+      return new Uint8Array(out);
+    }
+
+    async function generateTOTP(secretB32, period, digits, algo) {
+      const keyBytes = base32ToBytes(secretB32);
+      const step = Math.floor(Date.now() / 1000 / (period || 30));
+      const msg = new Uint8Array(8);
+      let tmp = step;
+      for (let i = 7; i >= 0; i--) {
+        msg[i] = tmp & 0xff;
+        tmp = Math.floor(tmp / 256);
+      }
+      const hashName = algo === 'SHA256' ? 'SHA-256' : algo === 'SHA512' ? 'SHA-512' : 'SHA-1';
+      const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: hashName }, false, ['sign']);
+      const sig = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, msg));
+      const offset = sig[sig.length - 1] & 0x0f;
+      const bin = ((sig[offset] & 0x7f) << 24) | ((sig[offset + 1] & 0xff) << 16) | ((sig[offset + 2] & 0xff) << 8) | (sig[offset + 3] & 0xff);
+      const d = digits || 6;
+      const otp = String(bin % Math.pow(10, d)).padStart(d, '0');
+      return otp.length === 6 ? otp.slice(0, 3) + ' ' + otp.slice(3) : otp;
+    }
+
+    function parseOtpAuthURI(uri) {
+      const u = new URL(uri.trim());
+      if (u.protocol !== 'otpauth:') throw new Error('不是有效的 otpauth:// 链接');
+      const label = decodeURIComponent(u.pathname.replace(/^\/\/totp\//i, '').replace(/^\//, ''));
+      const secret = (u.searchParams.get('secret') || '').trim();
+      if (!secret) throw new Error('二维码链接中缺少 secret 密钥参数');
+      base32ToBytes(secret);
+      const issuer = u.searchParams.get('issuer') || (label.includes(':') ? label.split(':')[0] : 'VPNLink');
+      return {
+        id: 'tk_' + Date.now(),
+        label: label || '企业安全账号',
+        issuer: issuer,
+        secret: secret.toUpperCase().replace(/\s+/g, ''),
+        period: Number(u.searchParams.get('period') || 30),
+        digits: Number(u.searchParams.get('digits') || 6),
+        algo: (u.searchParams.get('algorithm') || 'SHA1').toUpperCase()
+      };
+    }
+
+    async function refreshTokensUI() {
+      const list = loadVault();
+      const box = $('tokenList');
+      if (list.length === 0) {
+        box.innerHTML = '<div class="empty-box">暂未添加双因子账号。<br/>请在下方粘贴开通邮件中的 <b>otpauth://</b> 链接或输入 Base32 密钥即可立即生成 6 位动态口令。</div>';
+        return;
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      let html = '';
+      for (const item of list) {
+        const period = item.period || 30;
+        const remain = period - (nowSec % period);
+        let code = '------';
+        try {
+          code = await generateTOTP(item.secret, period, item.digits || 6, item.algo || 'SHA1');
+        } catch (_) { code = '密钥错误'; }
+        const expCls = remain <= 5 ? ' expiring' : '';
+        const safeLabel = String(item.label || '').replace(/[<>&"]/g, '');
+        const safeIssuer = String(item.issuer || 'VPNLink').replace(/[<>&"]/g, '');
+        html += '<div class="token-card">' +
+          '<div class="tk-top"><span class="tk-acct">' + safeLabel + '</span><span class="tk-issuer">' + safeIssuer + '</span></div>' +
+          '<div class="tk-code-row">' +
+            '<div class="tk-digits' + expCls + '" data-copy="' + code.replace(/\s+/g, '') + '" title="点击复制 6 位动态口令">' + code + '</div>' +
+            '<div class="tk-right">' +
+              '<span class="tk-timer">' + remain + 's 后刷新</span>' +
+              '<button type="button" class="tk-del" data-del="' + item.id + '">删除</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+      box.innerHTML = html;
+      box.querySelectorAll('[data-copy]').forEach((el) => {
+        el.onclick = () => {
+          const val = el.getAttribute('data-copy');
+          navigator.clipboard?.writeText(val).then(() => toast('已复制动态口令: ' + val), () => toast('动态口令: ' + val));
+        };
+      });
+      box.querySelectorAll('[data-del]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!confirm('确认从本机移除该双因子口令吗？')) return;
+          const next = loadVault().filter((x) => x.id !== btn.getAttribute('data-del'));
+          saveVault(next);
+          refreshTokensUI();
+          toast('已移除该账号');
+        };
+      });
+    }
+
+    $('btnAddToken').onclick = () => {
+      try {
+        const uri = $('inputOtpUri').value.trim();
+        let entry = null;
+        if (uri) {
+          entry = parseOtpAuthURI(uri);
+        } else {
+          const name = $('inputAcctName').value.trim() || 'VPNLink 员工账号';
+          const sec = $('inputSecretKey').value.trim();
+          base32ToBytes(sec);
+          entry = {
+            id: 'tk_' + Date.now(),
+            label: name,
+            issuer: 'VPNLink',
+            secret: sec.toUpperCase().replace(/[\s\-=]+/g, ''),
+            period: 30,
+            digits: 6,
+            algo: 'SHA1'
+          };
+        }
+        const cur = loadVault();
+        cur.unshift(entry);
+        saveVault(cur);
+        $('inputOtpUri').value = '';
+        $('inputAcctName').value = '';
+        $('inputSecretKey').value = '';
+        refreshTokensUI();
+        toast('已添加双因子账号并生成 6 位动态口令');
+      } catch (e) {
+        toast(e.message || '添加失败，请检查密钥格式');
+      }
+    };
+
+    if ('BarcodeDetector' in window) {
+      $('lblScanQrImg').style.display = 'inline-flex';
+      $('inputQrFile').onchange = async (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (!f) return;
+        try {
+          const bmp = await createImageBitmap(f);
+          const det = new BarcodeDetector({ formats: ['qr_code'] });
+          const codes = await det.detect(bmp);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            $('inputOtpUri').value = codes[0].rawValue;
+            $('btnAddToken').click();
+          } else {
+            toast('未在图片中识别到二维码，请手工输入密钥');
+          }
+        } catch (_) {
+          toast('当前浏览器不支持离线识图，请粘贴密钥');
+        }
+      };
+    }
+
+    refreshTokensUI();
+    setInterval(refreshTokensUI, 1000);
+  })();
+  </script>
+</body>
+</html>
