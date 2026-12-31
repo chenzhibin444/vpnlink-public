@@ -57,7 +57,11 @@ vpnlink-public/
 
 ```bash
 git clone https://github.com/chenzhibin444/vpnlink-public.git
+
 cd vpnlink-public/server
+cd vpnlink-public/* /usr/local/vpnlink-deploy
+mv vpnlink_linux_amd64 /usr/local/vpnlink-deploy/vpnlink
+chmod 777 /usr/local/vpnlink-deploy/vpnlink
 sudo bash install_server.sh
 ```
 
