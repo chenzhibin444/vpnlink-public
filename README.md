@@ -85,9 +85,86 @@ sudo systemctl start vpnlink
 
 ---
 
-## 三、产品界面实拍预览（服务端控制台 & 全平台桌面客户端）
+## 三、内置数据库驱动矩阵与 `server.toml` 多数据库配置教程
 
-### 3.1 服务端 Web 管理控制台界面
+`vpnlink` 服务端单文件纯静态二进制已**直接内嵌编译全部 5 类纯 Go 零 CGO 原生数据库驱动**，无需在 Linux 服务器上额外安装任何 `.so` 客户端库或第三方驱动依赖，修改 `server/conf/server.toml`（或在 Web 控制台一键热迁移）即可开箱连接 **11 种主流关系型、分布式 NewSQL 及国产信创数据库**，启动时自动建齐并演进全部业务数据表。
+
+### 3.1 内置数据库驱动与支持类型总览
+
+| 内置底层 Go 原生驱动包 | 驱动标识 (`Driver`) | 支持的 `db_type` 类型（含兼容别名） | 高可用架构与自动探主机制 |
+| :--- | :---: | :--- | :--- |
+| `modernc.org/sqlite`（纯 Go 零 CGO） | `sqlite` | `sqlite3`（别名：`sqlite`） | 单机本地 WAL 高并发文件模式，免外部数据库开箱即用 |
+| `github.com/go-sql-driver/mysql` | `mysql` | • `mysql`（MySQL 5.7/8.0+ / 云 RDS）<br>• `mariadb`（别名：`galera`）<br>• `tidb`（TiDB 分布式集群）<br>• `oceanbase`（别名：`ob` / `polardb` / `tdsql`） | 实时探测 `@@read_only=0`、`@@super_read_only=0` 与 Galera `wsrep_ready=ON`，主备切换自动秒级追随新主库 |
+| `github.com/lib/pq` | `postgres` | • `postgres`（别名：`postgresql` / `pg`）<br>• `cockroachdb`（别名：`cockroach` / `crdb`）<br>• `opengauss`（别名：`gaussdb`）<br>• `kingbase`（别名：`kingbasees` / `kes`，人大金仓 PG 模式） | 实时执行 `pg_is_in_recovery()=false` 精准区分可写主库与流复制只读备库，备机晋升后自动切流 |
+| `gitee.com/chunanyong/dm`（纯 Go 原生） | `dm` | `dm`（别名：`dm8` / `dameng`，达梦 DM8） | 实时校验 `V$INSTANCE` `STATUS$='OPEN'` 且 `MODE$='PRIMARY'/'NORMAL'`，自动适配达梦数据守护集群 |
+| `github.com/denisenkom/go-mssqldb` | `mssql` | `mssql`（别名：`sqlserver`，SQL Server / AlwaysOn AG） | 实时探测 `DATABASEPROPERTYEX(DB_NAME(), 'Updateability')='READ_WRITE'` 自动锁定可写主副本 |
+
+---
+
+### 3.2 全部 11 种数据库的 `db_type` 与 `db_source` 标准配置对照表
+
+> **前置准备**：切换至外部数据库前，请先在目标数据库中创建一个空库（例如在 MySQL 中执行 `CREATE DATABASE IF NOT EXISTS vpnlink DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`，或在 PostgreSQL 中执行 `CREATE DATABASE vpnlink ENCODING 'UTF8';`），全部表结构由 VPNLink 启动时自动创建。
+
+| 数据库名称 | `db_type` 配置值 | `db_source` 数据源连接串（DSN）配置示例 |
+| :--- | :--- | :--- |
+| **SQLite3（默认单机）** | `"sqlite3"` | `"./conf/vpnlink.db"` |
+| **MySQL / 云 RDS MySQL** | `"mysql"` | `"vpnlink:StrongPass@tcp(10.0.10.11:3306)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s&readTimeout=15s&writeTimeout=15s"` |
+| **PostgreSQL / 云 RDS PG** | `"postgres"` | `"postgres://vpnlink:StrongPass@10.0.20.11:5432/vpnlink?sslmode=disable&connect_timeout=5"` |
+| **MariaDB / Galera 集群** | `"mariadb"` | `"vpnlink:StrongPass@tcp(10.0.11.11:3306)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s"` |
+| **TiDB 分布式集群** | `"tidb"` | `"vpnlink:StrongPass@tcp(10.0.30.11:4000)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s"` |
+| **OceanBase / PolarDB / TDSQL** | `"oceanbase"` | `"vpnlink@tenant#cluster:StrongPass@tcp(10.0.31.11:2883)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s"` |
+| **CockroachDB 多活集群** | `"cockroachdb"` | `"postgres://vpnlink:StrongPass@10.0.32.11:26257/vpnlink?sslmode=disable&connect_timeout=5"` |
+| **达梦数据库 DM8** | `"dm"` | `"dm://SYSDBA:StrongPass@10.0.40.11:5236?autoCommit=true"` |
+| **openGauss / 华为云 GaussDB** | `"opengauss"` | `"postgres://vpnlink:StrongPass@10.0.41.11:5432/vpnlink?sslmode=disable&connect_timeout=5"` |
+| **人大金仓 KingbaseES** | `"kingbase"` | `"postgres://system:StrongPass@10.0.42.11:54321/vpnlink?sslmode=disable&connect_timeout=5"` |
+| **SQL Server (MSSQL)** | `"mssql"` | `"sqlserver://sa:StrongPass@10.0.50.11:1433?database=vpnlink&connection+timeout=5"` |
+
+---
+
+### 3.3 如何在 `conf/server.toml` 中配置外部数据库（以 MySQL 为例）
+
+`server/conf/server.toml` 配置文件顶部已预置全部 11 类数据库的注释模板，按场景选用即可：
+
+#### 方式 1：单实例外部数据库配置（最简只需改 2 行）
+打开 `/usr/local/vpnlink-deploy/conf/server.toml`，注释掉默认的 `sqlite3`，取消目标数据库的 `db_type` 与 `db_source` 注释并填入真实账号密码后，执行 `sudo systemctl restart vpnlink` 即可：
+
+```toml
+# db_type = "sqlite3"
+# db_source = "./conf/vpnlink.db"
+
+db_type = "mysql"
+db_source = "vpnlink:StrongPass@tcp(10.0.10.11:3306)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s&readTimeout=15s&writeTimeout=15s"
+```
+> **注意**：MySQL / MariaDB / TiDB / OceanBase 连接串中的 `charset=utf8mb4&parseTime=True&loc=Local` 请务必保留，确保中文字符集与时间字段时区解析一致。
+
+#### 方式 2：主备高可用集群与连接池调优配置（无 VIP 自动故障转移）
+若后端部署了 MySQL MGR / InnoDB Cluster、PostgreSQL Patroni、TiDB 多计算节点或达梦数据守护集群，可按需开启高可用与连接池参数（单实例无需填写，省略时自动使用内置默认值）：
+
+```toml
+db_type = "mysql"
+db_source = "vpnlink:StrongPass@tcp(10.0.10.11:3306)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s"
+
+# 备选/对等集群节点连接串列表（多个节点之间用英文分号 ; 分隔，主库故障或降级只读时自动秒切至新主库）
+db_standby_sources = "vpnlink:StrongPass@tcp(10.0.10.12:3306)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s;vpnlink:StrongPass@tcp(10.0.10.13:3306)/vpnlink?charset=utf8mb4&parseTime=True&loc=Local&timeout=5s"
+
+# 高可用调度策略（默认 "auto_primary"）：auto_primary(自动探主) | multi_active(分布式多活) | priority_failover(主备顺序)
+db_ha_mode = "auto_primary"
+db_health_interval_sec = 10
+
+# 数据库连接池调优（默认 64 / 16 / 300 秒，自动回收空闲老连接防止云 RDS 或代理网关断连）
+db_max_open_conns = 64
+db_max_idle_conns = 16
+db_conn_max_lifetime_sec = 300
+```
+
+#### 方式 3：已运行 SQLite 的线上节点零丢数据平滑迁往外部数据库（强烈推荐）
+如果服务器当前已经使用默认 `sqlite3` 录入了用户、地址池与安全策略，**无需手动改文件**：直接登录 Web 管理控制台 -> **「审计与系统运维 -> 高可用数据库集群 (`/admin/set/db-ha`)」**，选择目标数据库并填入连接串，点击 **「测试连通性」** 与 **「一键在线热迁移并切换」**，系统将自动在目标库建表并完整搬迁全部 32 张表数据、自动回写 `conf/server.toml`，随后执行 `sudo systemctl restart vpnlink` 即完成无损切换。
+
+---
+
+## 四、产品界面实拍预览（服务端控制台 & 全平台桌面客户端）
+
+### 4.1 服务端 Web 管理控制台界面
 
 #### 1）统一管理控制台安全登录门户
 支持本地强密码、LDAP/AD 域同步、RADIUS、企业微信 SSO、TOTP 动态口令与双向证书准入，并提供终端用户自助密码重置入口。
@@ -126,7 +203,7 @@ sudo systemctl start vpnlink
 
 ---
 
-### 3.2 全平台桌面客户端界面（Windows / macOS 11~27 / Linux 双形态一致）
+### 4.2 全平台桌面客户端界面（Windows / macOS 11~27 / Linux 双形态一致）
 
 #### 1）客户端 · 企业安全接入隧道（VPN）
 内嵌免安装虚拟网卡驱动即点即连，支持多地域企业网关节点快捷切换、DTLS + TLS 双通道低延迟加速、网络闪断无感重连与 P12 双向证书指纹绑定。
@@ -150,7 +227,7 @@ sudo systemctl start vpnlink
 
 ---
 
-## 四、技术支持、获取授权注册码与产品捐助通道（扫码直达）
+## 五、技术支持、获取授权注册码与产品捐助通道（扫码直达）
 
 添加作者微信（**落花有意，流水无情**）可获取企业授权注册码、反馈产品问题与技术交流；若本软件对您的企业办公接入、异地虚拟组网或远程桌面运维有所帮助，欢迎通过微信支付或支付宝自愿捐助，支持团队持续研发迭代：
 
